@@ -1,0 +1,93 @@
+version: 2
+
+models:
+  - name: mart_skill_demand
+    description: "Skill mention counts and percentage of jobs requiring each skill"
+    columns:
+      - name: skill_name
+        tests:
+          - not_null
+          - unique
+      - name: skill_category
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["Language", "Framework", "Cloud", "Database", "Tool", "Soft"]
+      - name: job_count
+        tests:
+          - not_null
+      - name: pct_jobs_requiring
+        tests:
+          - not_null
+
+  - name: mart_role_distribution
+    description: "Role counts broken down by seniority. Composite PK is (role_label, seniority_level)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - role_label
+            - seniority_level
+    columns:
+      - name: role_label
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - "Data Engineer"
+                - "Data Scientist"
+                - "Software Engineer"
+                - "DevOps Engineer"
+                - "Data Analyst"
+                - "ML Engineer"
+                - "Backend Developer"
+                - "Frontend Developer"
+                - "Full Stack Developer"
+                - "Other"
+      - name: seniority_level
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["Junior", "Mid", "Senior", "Lead", "Manager"]
+      - name: job_count
+        tests:
+          - not_null
+
+  - name: mart_employer_landscape
+    description: "Top employers by job volume and salary"
+    columns:
+      - name: company
+        tests:
+          - not_null
+          - unique
+      - name: job_count
+        tests:
+          - not_null
+
+  - name: mart_location_analysis
+    description: "Job distribution by normalised city/region"
+    columns:
+      - name: city
+        tests:
+          - not_null
+          - unique
+      - name: job_count
+        tests:
+          - not_null
+
+  - name: mart_salary_ranges
+    description: "Salary statistics by role and seniority. Composite PK is (role_label, seniority_level)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - role_label
+            - seniority_level
+    columns:
+      - name: role_label
+        tests:
+          - not_null
+      - name: seniority_level
+        tests:
+          - not_null
+      - name: median_kes
+        tests:
+          - not_null

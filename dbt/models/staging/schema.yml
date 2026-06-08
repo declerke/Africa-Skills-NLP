@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: stg_jobs
+    description: "Cleaned and standardised job postings"
+    columns:
+      - name: job_id
+        description: "Surrogate key from raw_jobs.id"
+        tests:
+          - not_null
+          - unique
+      - name: title
+        tests:
+          - not_null
+      - name: url
+        tests:
+          - not_null
+          - unique
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["BrighterMonday", "MyJobMag", "Fuzu", "CorporateStaffing", "JobWebKenya", "RemoteOK"]
+      - name: seniority_level
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["Junior", "Mid", "Senior", "Lead", "Manager"]
+
+  - name: stg_job_skills
+    description: "Cleaned and standardised job skill associations"
+    columns:
+      - name: skill_row_id
+        tests:
+          - not_null
+          - unique
+      - name: job_id
+        tests:
+          - not_null
+      - name: skill_name
+        tests:
+          - not_null
+      - name: skill_category
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["Language", "Framework", "Cloud", "Database", "Tool", "Soft"]

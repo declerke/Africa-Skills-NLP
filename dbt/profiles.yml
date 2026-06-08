@@ -1,0 +1,22 @@
+africa_skills:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('DBT_DB_HOST', 'localhost') }}"
+      port: "{{ env_var('DBT_DB_PORT', '5432') | int }}"
+      user: "{{ env_var('DBT_DB_USER', 'africa_user') }}"
+      password: "{{ env_var('DBT_DB_PASSWORD', 'africa_pass') }}"
+      dbname: "{{ env_var('DBT_DB_NAME', 'africa_skills') }}"
+      schema: public
+      threads: 4
+      connect_timeout: 10
+    prod:
+      type: postgres
+      host: "{{ env_var('DBT_DB_HOST', 'postgres') }}"
+      port: "{{ env_var('DBT_DB_PORT', '5432') | int }}"
+      user: "{{ env_var('DBT_DB_USER', 'africa_user') }}"
+      password: "{{ env_var('DBT_DB_PASSWORD', 'africa_pass') }}"
+      dbname: "{{ env_var('DBT_DB_NAME', 'africa_skills') }}"
+      schema: public
+      threads: 4

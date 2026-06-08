@@ -1,0 +1,85 @@
+version: 2
+
+sources:
+  - name: africa_skills_raw
+    description: "Raw tables populated by the Python scraper + NLP pipeline"
+    schema: public
+    tables:
+      - name: raw_jobs
+        description: "Raw job postings scraped from BrighterMonday, MyJobMag, Fuzu, CorporateStaffing, JobWebKenya, and RemoteOK"
+        columns:
+          - name: id
+            description: "Primary key"
+            tests:
+              - not_null
+              - unique
+          - name: title
+            tests:
+              - not_null
+          - name: url
+            tests:
+              - not_null
+              - unique
+          - name: source
+            tests:
+              - not_null
+              - accepted_values:
+                  values: ["BrighterMonday", "MyJobMag", "Fuzu", "CorporateStaffing", "JobWebKenya", "RemoteOK"]
+          - name: seniority_level
+            tests:
+              - accepted_values:
+                  values: ["Junior", "Mid", "Senior", "Lead", "Manager"]
+                  config:
+                    where: "seniority_level is not null"
+
+      - name: raw_job_skills
+        description: "Skills extracted from job descriptions"
+        columns:
+          - name: id
+            tests:
+              - not_null
+              - unique
+          - name: job_id
+            tests:
+              - not_null
+              - relationships:
+                  to: source('africa_skills_raw', 'raw_jobs')
+                  field: id
+          - name: skill_name
+            tests:
+              - not_null
+          - name: skill_category
+            tests:
+              - not_null
+              - accepted_values:
+                  values: ["Language", "Framework", "Cloud", "Database", "Tool", "Soft"]
+
+      - name: raw_job_roles
+        description: "Zero-shot classified job roles"
+        columns:
+          - name: id
+            tests:
+              - not_null
+              - unique
+          - name: job_id
+            tests:
+              - not_null
+              - unique
+              - relationships:
+                  to: source('africa_skills_raw', 'raw_jobs')
+                  field: id
+          - name: role_label
+            tests:
+              - not_null
+              - accepted_values:
+                  values:
+                    - "Data Engineer"
+                    - "Data Scientist"
+                    - "Software Engineer"
+                    - "DevOps Engineer"
+                    - "Data Analyst"
+                    - "ML Engineer"
+                    - "Backend Developer"
+                    - "Frontend Developer"
+                    - "Full Stack Developer"
+                    - "Other"

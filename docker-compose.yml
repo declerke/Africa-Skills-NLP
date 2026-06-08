@@ -1,0 +1,143 @@
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: Dockerfile
+  environment: &airflow-common-env
+    # ── Airflow core ──────────────────────────────────────────────────────────
+    AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    AIRFLOW__WEBSERVER__SECRET_KEY: supersecretkey123
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: "http://airflow-webserver:8080/execution"
+    AIRFLOW__API_AUTH__JWT_SECRET: "supersecretkey123"
+
+    # ── Pipeline DB ───────────────────────────────────────────────────────────
+    PIPELINE_DB_HOST: postgres
+    PIPELINE_DB_PORT: '5432'
+    PIPELINE_DB_NAME: africa_skills
+    PIPELINE_DB_USER: africa_user
+    PIPELINE_DB_PASSWORD: africa_pass
+
+    # ── dbt ───────────────────────────────────────────────────────────────────
+    DBT_DB_HOST: postgres
+    DBT_DB_PORT: '5432'
+    DBT_DB_NAME: africa_skills
+    DBT_DB_USER: africa_user
+    DBT_DB_PASSWORD: africa_pass
+
+    # ── NLP / model config ────────────────────────────────────────────────────
+    SKIP_ZERO_SHOT: 'true'
+    TRANSFORMERS_CACHE: /opt/airflow/model_cache
+    HF_HOME: /opt/airflow/model_cache
+
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./dbt:/opt/airflow/dbt
+    - ./src:/opt/airflow/src
+    - airflow-logs:/opt/airflow/logs
+    - ./cache:/opt/airflow/cache
+    - model_cache:/opt/airflow/model_cache
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+
+  # ── PostgreSQL ──────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+      POSTGRES_MULTIPLE_DATABASES: africa_skills
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init_postgres.sh:/docker-entrypoint-initdb.d/init_postgres.sh
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      retries: 5
+      start_period: 5s
+    restart: always
+    ports:
+      - "5432:5432"
+
+  # ── Airflow DB init ─────────────────────────────────────────────────────────
+  airflow-init:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        chmod -R 775 /opt/airflow/model_cache || true
+        chown -R 50000:0 /opt/airflow/model_cache || true
+        airflow db migrate
+        airflow users create \
+          --username admin \
+          --password admin \
+          --firstname Admin \
+          --lastname User \
+          --role Admin \
+          --email admin@example.com || true
+        airflow dags reserialize
+    restart: "no"
+
+  # ── Airflow API server ──────────────────────────────────────────────────────
+  airflow-webserver:
+    <<: *airflow-common
+    command: api-server
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: always
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  # ── Airflow DAG processor (Airflow 3 — parses DAG files continuously) ───────
+  airflow-dag-processor:
+    <<: *airflow-common
+    command: dag-processor
+    restart: always
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  # ── Airflow scheduler ──────────────────────────────────────────────────────
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    restart: always
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  # ── Streamlit dashboard ─────────────────────────────────────────────────────
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.streamlit
+    environment:
+      APP_DB_HOST: postgres
+      APP_DB_PORT: '5432'
+      APP_DB_NAME: africa_skills
+      APP_DB_USER: africa_user
+      APP_DB_PASSWORD: africa_pass
+    ports:
+      - "8501:8501"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: always
+
+volumes:
+  postgres_data:
+  airflow-logs:
+  model_cache:
